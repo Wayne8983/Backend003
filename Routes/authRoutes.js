@@ -1,6 +1,6 @@
 const express = require("express");
 const {register,login} = require("../Controllers/authControllers");
-const verifyToken = require("../Middlewares/authMiddleware");
+const {verifyToken,authorizeRoles} = require("../Middlewares/authMiddleware");
 const router = express.Router();
 
 
@@ -11,6 +11,9 @@ router.get('/profile',verifyToken,(req,res)=>{
         message:"Welcome",
         user:req.user
     });
+})
+router.get('/admin',verifyToken,authorizeRoles("Admin"),(req,res)=>{
+    res.json({message:"Welcome to the admin page"})
 })
 
 
