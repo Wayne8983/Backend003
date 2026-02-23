@@ -1,17 +1,24 @@
 const jwt = require("jsonwebtoken");
 
 const verifyToken = async(req,res,next)=>{
-    const bearer = req.headers.authorization;
-    if(!bearer){
-        return res.status(401).json({
-            message:"Invalid Token"
-        });
-    }
-    const token = await bearer.split(" ")[1];
+    try{
+        const bearer = req.headers?.authorization;
+        if(!bearer){
+            return res.status(401).json({
+                message:"Invalid Token"
+            });
+        }
+        const token = await bearer.split(" ")[1];
 
-    const decoded = jwt.verify(token,process.env.access_Token);
-    req.user = decoded;
-    next();
+        const decoded = jwt.verify(token,process.env.access_Token);
+        req.user = decoded;
+        next();        
+    }catch(err){
+        return res.json({
+            error:err.message
+        });
+    };
+
 
 };
 

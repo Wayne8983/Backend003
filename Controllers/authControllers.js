@@ -1,7 +1,8 @@
 const Users = require("../Models/User.model");
 const userSchema = require("../Utils/joi");
-const accessToken = require("../Utils/jwt");
+const {accessToken,refreshToken, newAccessToken} = require("../Utils/jwt");
 const {hashPassword,confirmHash} = require("../Utils/passwordHash");
+const jwt = require("jsonwebtoken")
 
 const register = async(req,res)=>{
     try{
@@ -65,6 +66,19 @@ const login = async(req,res)=>{
 
         //-----lets create a session using jwt tokens---------
         const Token = await accessToken(User);
+        const refresh = await refreshToken(User);
+
+        //-----Save the refresh token to the field refreshToken in the users details
+        User.refreshToken = refresh;
+        await User.save();
+
+        //-------Create a cookie to store refresh Token-----
+        res.cookie("refreshToken",refresh,{
+            httpOnly:true,
+            secure:false,
+            sameSite:"strict",
+            maxAge:7*24*60*60*1000
+        });
 
         //-----respond if success---
         return res.status(200).json({Token,message:"Login successfull"});
@@ -74,7 +88,62 @@ const login = async(req,res)=>{
             error:err.message
         })
     }
-}
+};
+
+const handleRefresh = async(req,res)=>{
+    try{
+        const token = req.cookies?.refreshToken;
+        if(!token){
+            return res.status(403).json({
+                message:"Invalid token"
+            });
+
+        }
+        const decoded =  jwt.verify(token,process.env.refresh_Token);
+        const User = await Users.findById(decoded.id);
+
+        if(!User ||User.refreshToken !==token){
+            return res.sendStatus(403);
+        }
+        
+        const newToken = await newAccessToken(User);
+
+        return res.status(200).json({newToken});
+    }catch(err){
+        return res.json({
+            error:err.message
+        })
+    }
+
+};
+
+
+
+const logout =async(req,res)=>{
+    try{
+        const token =req.cookies?.refreshToken;
+        if(token){
+            const User = await Users.findOne({refreshToken:token});
+            if(User){
+                User.refreshToken=null;
+                await User.save();
+            }
+        }
+        res.clearCookie("refreshToken",{
+            httpOnly:true,
+            sameSite:"strict",
+            secure:false
+        });
+        return res.status(200).json({
+            message:"Logout successful"
+        });        
+    }catch(err){
+        return res.json({
+            error:err.message
+        });
+    }
+
+};
 
 
 
@@ -83,4 +152,8 @@ const login = async(req,res)=>{
 
 
 
-module.exports = {register,login};
+
+
+
+
+module.exports = {register,login,handleRefresh,logout};
